@@ -1,0 +1,571 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>კომაროვის ტოლობა</title>
+<meta name="claude:search" content="Georgian-language daily math equation guessing game in the style of Nerdle. Players guess a hidden equation in six tries using digits and operators; tiles turn teal, amber or dark. Space mission-control look with starfield, rocket progress track, confetti of math symbols, daily and free-play modes, 6/8/10 length, stats and share. Made for a physics and mathematics school.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Noto+Sans+Georgian:wght@400;600;800&family=Orbitron:wght@600;800&display=swap">
+<style>
+/* Layout: one centred mission console over a live starfield. Header with tile-letter logo, mission bar with rocket track, board, keyboard. */
+:root {
+  --bg: #060a1d;
+  --bg-2: #0d1434;
+  --panel: #121a42;
+  --line: #2b3769;
+  --line-hi: #4a5aa0;
+  --ink: #eef2ff;
+  --muted: #94a0d6;
+  --correct: #2ee6a6;
+  --present: #ffb02e;
+  --absent: #19204d;
+  --hot: #ff4d3d;
+  --gold: #ffd76a;
+  --f-ui: "Noto Sans Georgian", "Segoe UI", system-ui, sans-serif;
+  --f-tile: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --f-hud: "Orbitron", "JetBrains Mono", ui-monospace, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgba(90, 70, 220, .35), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 20%, rgba(30, 140, 200, .22), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 120%, rgba(255, 77, 61, .16), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--ink);
+  font-family: var(--f-ui);
+  font-size: 15px;
+  line-height: 1.45;
+  padding-block: 12px 28px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  overflow-x: hidden;
+}
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.app { position: relative; z-index: 1; max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* top bar */
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.badge { font-size: 11.5px; letter-spacing: .02em; color: var(--muted); display: flex; align-items: center; gap: 8px; min-width: 0; }
+.badge i { width: 8px; height: 8px; border-radius: 50%; background: var(--correct); box-shadow: 0 0 10px var(--correct); flex: none; }
+.iconbtns { display: flex; gap: 8px; }
+.pill { background: rgba(18, 26, 66, .8); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 600; backdrop-filter: blur(6px); transition: border-color .15s, transform .15s; }
+.pill:hover { border-color: var(--gold); transform: translateY(-1px); }
+
+/* logo */
+.logo { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 2px; }
+.logo small { font-family: var(--f-ui); font-weight: 600; font-size: 13px; letter-spacing: .28em; color: var(--gold); text-transform: uppercase; }
+.logo h1 { margin: 0; display: flex; gap: 6px; }
+.lt { width: clamp(38px, 11vw, 54px); height: clamp(38px, 11vw, 54px); border-radius: 10px; display: grid; place-items: center; font-family: var(--f-ui); font-weight: 800; font-size: clamp(20px, 6vw, 29px); color: var(--ink); background: var(--absent); border: 2px solid var(--line-hi); animation: logoflip 6s infinite; }
+.lt[data-s="c"] { background: var(--correct); color: #04261b; border-color: transparent; box-shadow: 0 0 22px -4px var(--correct); }
+.lt[data-s="p"] { background: var(--present); color: #2d1c00; border-color: transparent; box-shadow: 0 0 22px -4px var(--present); }
+@keyframes logoflip { 0%, 80%, 100% { transform: rotateX(0); } 90% { transform: rotateX(360deg); } }
+.logo .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
+
+/* mission controls */
+.hud { background: rgba(18, 26, 66, .72); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; backdrop-filter: blur(8px); }
+.hudrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 2px; }
+.seg button { background: none; border: 0; padding: 6px 12px; border-radius: 9px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--line); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-hi); }
+.seg-label { font-size: 12px; color: var(--muted); margin-right: 6px; }
+.mission { font-family: var(--f-hud); font-weight: 600; font-size: 12px; letter-spacing: .12em; color: var(--gold); }
+.track { position: relative; height: 26px; }
+.track::before { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: repeating-linear-gradient(90deg, var(--line-hi) 0 6px, transparent 6px 12px); }
+.track .tick { position: absolute; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); border: 2px solid var(--line-hi); transform: translateX(-50%); }
+.track .tick.on { background: var(--correct); border-color: var(--correct); box-shadow: 0 0 10px var(--correct); }
+.track .tick.fail { background: var(--hot); border-color: var(--hot); }
+.ship { position: absolute; top: 1px; width: 38px; height: 24px; transform: translateX(-50%); transition: left .7s cubic-bezier(.3, 1.4, .5, 1); filter: drop-shadow(0 0 6px rgba(255, 150, 60, .7)); }
+.flame { transform-origin: 10px 12px; animation: flicker .18s infinite alternate; }
+@keyframes flicker { from { transform: scaleX(.8); } to { transform: scaleX(1.15); } }
+
+/* board */
+.stage { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.board { --L: 8; --ts: min(58px, calc((100vw - 56px) / var(--L))); display: grid; gap: 6px; justify-content: center; }
+.row { display: grid; grid-template-columns: repeat(var(--L), var(--ts)); gap: 6px; }
+.tile { height: var(--ts); border-radius: calc(var(--ts) * .2); border: 2px solid var(--line); background: rgba(18, 26, 66, .55); display: grid; place-items: center; font-family: var(--f-tile); font-weight: 800; font-size: calc(var(--ts) * .52); user-select: none; transition: border-color .12s; }
+.tile[data-filled="1"] { border-color: var(--line-hi); background: var(--panel); }
+.tile[data-filled="1"][data-kind="op"] { color: var(--gold); }
+.tile[data-state] { border-color: transparent; color: var(--ink); }
+.tile[data-state="correct"] { background: var(--correct); color: #04261b; box-shadow: 0 0 20px -5px var(--correct); }
+.tile[data-state="present"] { background: var(--present); color: #2d1c00; box-shadow: 0 0 20px -5px var(--present); }
+.tile[data-state="absent"] { background: var(--absent); color: var(--muted); border: 2px solid var(--line); }
+.tile.pop { animation: pop .12s ease; }
+.tile.flip { animation: flip .55s ease; }
+.tile.dance { animation: dance .7s ease; }
+.row.shake { animation: shake .45s; }
+@keyframes pop { 50% { transform: scale(1.14); } }
+@keyframes flip { 0% { transform: rotateX(0); } 50% { transform: rotateX(90deg); } 100% { transform: rotateX(0); } }
+@keyframes dance { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-22%); } 65% { transform: translateY(6%); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
+
+/* keyboard */
+.kb { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 520px; }
+.kbrow { display: flex; gap: 6px; justify-content: center; }
+.key { flex: 1 1 0; min-width: 0; height: 52px; border-radius: 10px; border: 1px solid var(--line-hi); background: var(--panel); font-family: var(--f-tile); font-weight: 800; font-size: 19px; transition: transform .08s, background .15s; }
+.key:active { transform: scale(.94); }
+.key[data-kind="op"] { color: var(--gold); }
+.key[data-state="correct"] { background: var(--correct); color: #04261b; border-color: transparent; }
+.key[data-state="present"] { background: var(--present); color: #2d1c00; border-color: transparent; }
+.key[data-state="absent"] { background: var(--bg); color: #4b568c; border-color: var(--line); }
+.key.wide { flex: 1.6 1 0; font-family: var(--f-ui); font-size: 16px; }
+.key.enter { flex: 1 1 100%; background: var(--hot); border-color: transparent; color: #fff; font-family: var(--f-ui); font-size: 16px; letter-spacing: .04em; box-shadow: 0 6px 24px -8px var(--hot); }
+.foot { text-align: center; color: var(--muted); font-size: 12px; padding-top: 4px; }
+
+/* toast */
+.toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 16px); transform: translate(-50%, -20px); background: var(--ink); color: #0a0f2a; font-weight: 600; padding: 10px 18px; border-radius: 12px; opacity: 0; pointer-events: none; transition: .2s; z-index: 60; max-width: 90vw; text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* modals */
+.modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(3, 6, 20, .72); backdrop-filter: blur(5px); padding: 16px; animation: fade .2s; }
+.sheet { width: 100%; max-width: 480px; max-height: calc(100vh - 32px); overflow-y: auto; background: linear-gradient(180deg, var(--panel), var(--bg-2)); border: 1px solid var(--line-hi); border-radius: 20px; padding: 22px 20px; position: relative; box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); animation: rise .25s; display: flex; flex-direction: column; gap: 14px; }
+.sheet h2 { margin: 0; font-size: 22px; text-wrap: balance; }
+.sheet p { margin: 0; color: #cdd5ff; }
+.sheet ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; color: #cdd5ff; }
+.x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: var(--bg); font-size: 18px; line-height: 1; }
+.legend { display: flex; flex-direction: column; gap: 10px; }
+.legend div { display: flex; align-items: center; gap: 12px; }
+.legend .tile { width: 40px; height: 40px; font-size: 20px; flex: none; }
+.ex { display: flex; gap: 5px; flex-wrap: wrap; }
+.ex .tile { width: 38px; height: 38px; font-size: 19px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+.stats b { display: block; font-family: var(--f-hud); font-size: 24px; font-weight: 800; color: var(--gold); }
+.stats span { font-size: 11px; color: var(--muted); line-height: 1.2; display: block; }
+.dist { display: flex; flex-direction: column; gap: 5px; }
+.dist div { display: flex; align-items: center; gap: 8px; font-family: var(--f-tile); font-size: 13px; }
+.dist .bar2 { height: 20px; min-width: 24px; background: var(--line-hi); border-radius: 5px; padding: 0 7px; display: flex; align-items: center; justify-content: flex-end; font-weight: 800; }
+.dist .bar2.me { background: var(--correct); color: #04261b; }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn { flex: 1 1 140px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line-hi); background: var(--panel); font-weight: 700; }
+.btn.primary { background: var(--correct); border-color: transparent; color: #04261b; }
+.btn.hot { background: var(--hot); border-color: transparent; color: #fff; }
+.next { text-align: center; color: var(--muted); font-size: 13px; }
+.next b { font-family: var(--f-hud); color: var(--ink); letter-spacing: .08em; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+
+/* launch */
+#launch { position: fixed; left: 50%; bottom: -120px; width: 72px; height: 120px; margin-left: -36px; z-index: 40; pointer-events: none; display: none; }
+#launch.go { display: block; animation: launch 1.9s cubic-bezier(.5, 0, .9, .4) forwards; }
+#launch svg { width: 120px; height: 72px; transform: rotate(-90deg) translate(-24px, -24px); transform-origin: 0 0; margin-top: 96px; }
+@keyframes launch { to { transform: translateY(-130vh); } }
+#confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 45; pointer-events: none; }
+
+@media (max-width: 430px) {
+  .key { height: 48px; font-size: 17px; }
+  .kbrow { gap: 4px; }
+  .sheet { padding: 20px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt, .flame, .tile.dance, #launch.go { animation: none !important; }
+  .ship { transition: none; }
+}
+</style>
+
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="confetti" aria-hidden="true"></canvas>
+<div id="launch" aria-hidden="true">
+  <svg viewBox="0 0 56 24"><path class="flame" d="M10 12 L0 7 L4 12 L0 17 Z" fill="#ff7a2f"/><path d="M10 6 H34 Q50 8 54 12 Q50 16 34 18 H10 Z" fill="#eef2ff"/><circle cx="36" cy="12" r="3.2" fill="#2a5bd7"/><path d="M12 6 L6 0 H22 L26 6Z" fill="#ff4d3d"/><path d="M12 18 L6 24 H22 L26 18Z" fill="#ff4d3d"/></svg>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<main class="app">
+  <div class="bar">
+    <div class="badge"><i></i><span>ვ. კომაროვის ფიზიკა-მათემატიკის სკოლა №199</span></div>
+    <div class="iconbtns">
+      <button class="pill" id="btnHelp" type="button">წესები</button>
+      <button class="pill" id="btnStats" type="button">სტატისტიკა</button>
+    </div>
+  </div>
+
+  <header class="logo">
+    <small>კომაროვის</small>
+    <h1 aria-label="ტოლობა" id="logo"></h1>
+    <p class="sub" id="sub">გამოიცანი დაფარული ტოლობა 6 ცდაში</p>
+  </header>
+
+  <section class="hud" aria-label="მისიის პანელი">
+    <div class="hudrow">
+      <div class="seg" role="group" aria-label="რეჟიმი">
+        <button type="button" id="mDaily" aria-pressed="true">დღის მისია</button>
+        <button type="button" id="mFree" aria-pressed="false">თავისუფალი</button>
+      </div>
+      <div>
+        <span class="seg-label">სიგრძე</span>
+        <span class="seg" role="group" aria-label="სიგრძე" id="lenSeg"></span>
+      </div>
+    </div>
+    <div class="hudrow">
+      <span class="mission" id="missionLbl">მისია №1</span>
+      <span class="mission" id="tryLbl">ცდა 1 / 6</span>
+    </div>
+    <div class="track" id="track" aria-hidden="true"></div>
+  </section>
+
+  <section class="stage">
+    <div class="board" id="board" aria-label="თამაშის დაფა"></div>
+    <div class="kb" id="kb"></div>
+  </section>
+  <p class="foot">ფიზიკა-მათემატიკის სკოლის მოსწავლეებისთვის. წარმატებებს გისურვებთ!</p>
+</main>
+
+<div class="modal" id="mHelp" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="hT">
+    <button class="x" type="button" data-close aria-label="დახურვა">&times;</button>
+    <h2 id="hT">როგორ ვითამაშოთ</h2>
+    <p>გამოიცანი დაფარული ტოლობა 6 ცდაში. ყოველი ცდა თავად უნდა იყოს სწორი ტოლობა. გასაგზავნად დააჭირე გაგზავნას.</p>
+    <div class="ex" id="exRow"></div>
+    <div class="legend">
+      <div><span class="tile" data-state="correct">5</span><span>სიმბოლო ტოლობაშია და სწორ ადგილზეა</span></div>
+      <div><span class="tile" data-state="present">+</span><span>სიმბოლო ტოლობაშია, მაგრამ სხვა ადგილზე</span></div>
+      <div><span class="tile" data-state="absent">9</span><span>ასეთი სიმბოლო ტოლობაში არ არის</span></div>
+    </div>
+    <ul>
+      <li>გამოიყენება ციფრები 0–9 და ნიშნები + − × ÷ =</li>
+      <li>ტოლობას აქვს ერთი = ნიშანი: მარცხნივ გამოთვლა, მარჯვნივ პასუხი.</li>
+      <li>ჯერ სრულდება × და ÷, მერე + და −.</li>
+      <li>რიცხვი არ იწყება ნულით, მაგალითად 05 არასწორია.</li>
+      <li>3+4=7 და 4+3=7 ორივე მისაღებია, მაგრამ ფერები განსხვავებულად გამოჩნდება.</li>
+      <li>დღის მისია ყველასთვის ერთნაირია, ამიტომ შედეგებს მეგობრებთან შეადარებ. ახალ მისიას შუაღამისას მიიღებ.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="modal" id="mStats" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sT">
+    <button class="x" type="button" data-close aria-label="დახურვა">&times;</button>
+    <h2 id="sT">სტატისტიკა</h2>
+    <p id="sMsg" hidden></p>
+    <div class="ex" id="ansRow" hidden></div>
+    <div class="stats" id="sNums"></div>
+    <div><div class="seg-label" style="margin-bottom:6px">ცდების განაწილება</div><div class="dist" id="sDist"></div></div>
+    <div class="next" id="nextBox" hidden>შემდეგი დღის მისია: <b id="cd">00:00:00</b></div>
+    <div class="actions">
+      <button class="btn primary" type="button" id="btnShare" hidden>შედეგის კოპირება</button>
+      <button class="btn hot" type="button" id="btnNew" hidden>ახალი თამაში</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const TRIES = 6;
+  const SYM = { '*': '×', '/': '÷', '-': '−' };
+  const sym = (c) => SYM[c] || c;
+  const isOp = (c) => '+-*/='.includes(c);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  /* ---------- math ---------- */
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function evalExpr(s, strict) {
+    if (!/^\d+([+\-*\/]\d+)*$/.test(s)) return null;
+    const nums = s.split(/[+\-*\/]/), ops = s.match(/[+\-*\/]/g) || [];
+    for (const n of nums) if (n.length > 1 && n[0] === '0') return null;
+    const vals = [Number(nums[0])], pend = [];
+    for (let i = 0; i < ops.length; i++) {
+      const b = Number(nums[i + 1]);
+      if (ops[i] === '*') vals[vals.length - 1] *= b;
+      else if (ops[i] === '/') {
+        if (b === 0) return null;
+        if (strict && vals[vals.length - 1] % b !== 0) return null;
+        vals[vals.length - 1] /= b;
+      } else { pend.push(ops[i]); vals.push(b); }
+    }
+    let r = vals[0];
+    for (let i = 0; i < pend.length; i++) r = pend[i] === '+' ? r + vals[i + 1] : r - vals[i + 1];
+    return r;
+  }
+  const FALLBACK = { 6: '9+8=17', 8: '25+17=42', 10: '125+37=162' };
+  function gen(L, rnd) {
+    const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+    const num = () => {
+      const len = ri(1, 3);
+      if (len === 1) return String(ri(1, 9));
+      return String(ri(Math.pow(10, len - 1), Math.pow(10, len) - 1));
+    };
+    for (let t = 0; t < 30000; t++) {
+      const k = ri(2, L >= 10 ? 4 : L >= 8 ? 3 : 2);
+      let e = num();
+      for (let i = 1; i < k; i++) e += '+-*/'[ri(0, 3)] + num();
+      const v = evalExpr(e, true);
+      if (v === null || !Number.isInteger(v) || v < 0 || v > 99999) continue;
+      const s = e + '=' + v;
+      if (s.length === L) return s;
+    }
+    return FALLBACK[L];
+  }
+  function validate(g) {
+    if ((g.match(/=/g) || []).length !== 1) return 'ტოლობას უნდა ჰქონდეს ერთი = ნიშანი';
+    const [l, r] = g.split('=');
+    if (!/[+\-*\/]/.test(l)) return 'დაამატე მოქმედების ნიშანი';
+    if (!/^(0|[1-9]\d*)$/.test(r)) return 'მარჯვენა მხარე უნდა იყოს რიცხვი';
+    const v = evalExpr(l, false);
+    if (v === null) return 'მარცხენა მხარე არასწორია';
+    if (Math.abs(v - Number(r)) > 1e-9) return 'ეს ტოლობა სწორი არ არის';
+    return null;
+  }
+  function score(g, t) {
+    const r = Array(g.length).fill('absent'), cnt = {};
+    for (let i = 0; i < g.length; i++) { if (g[i] === t[i]) r[i] = 'correct'; else cnt[t[i]] = (cnt[t[i]] || 0) + 1; }
+    for (let i = 0; i < g.length; i++) if (r[i] !== 'correct' && cnt[g[i]] > 0) { r[i] = 'present'; cnt[g[i]]--; }
+    return r;
+  }
+
+  /* ---------- state ---------- */
+  const prefs = store.get('kt:prefs', { mode: 'daily', L: 8 });
+  const S = { mode: prefs.mode === 'free' ? 'free' : 'daily', L: [6, 8, 10].includes(prefs.L) ? prefs.L : 8, target: '', guesses: [], cur: '', over: false, won: false, busy: false, rows: [] };
+  const d0 = new Date();
+  const dayKey = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+  const missionNo = Math.floor((Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()) - Date.UTC(2026, 11, 21)) / 864e5) + 1;
+  const dailyKey = () => 'kt:daily:' + dayKey + ':' + S.L;
+  const statsDef = () => ({ played: 0, wins: 0, streak: 0, best: 0, last: '', dist: [0, 0, 0, 0, 0, 0] });
+
+  /* ---------- UI refs ---------- */
+  const boardEl = $('#board'), kbEl = $('#kb'), trackEl = $('#track');
+  const keyEls = {};
+
+  function toast(msg, ms) {
+    const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms || 1700);
+  }
+
+  /* logo */
+  (function () {
+    const letters = [['ტ', 'c'], ['ო', 'p'], ['ლ', ''], ['ო', 'c'], ['ბ', 'p'], ['ა', 'c']];
+    const h = $('#logo');
+    letters.forEach(([ch, s], i) => { const d = document.createElement('span'); d.className = 'lt'; d.textContent = ch; if (s) d.dataset.s = s; d.style.animationDelay = (i * .12) + 's'; h.appendChild(d); });
+    const ex = $('#exRow'); const eq = '5+3*2=11'; const st = ['correct', 'absent', 'present', 'absent', 'absent', 'correct', 'present', 'absent'];
+    [...eq].forEach((c, i) => { const t = document.createElement('span'); t.className = 'tile'; t.dataset.state = st[i]; t.textContent = sym(c); ex.appendChild(t); });
+  })();
+
+  /* length + mode controls */
+  function buildLen() {
+    const seg = $('#lenSeg'); seg.innerHTML = '';
+    [6, 8, 10].forEach((n) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.setAttribute('aria-pressed', n === S.L); b.onclick = () => { if (S.busy || n === S.L) return; S.L = n; savePrefs(); start(); }; seg.appendChild(b); });
+    $('#mDaily').setAttribute('aria-pressed', S.mode === 'daily');
+    $('#mFree').setAttribute('aria-pressed', S.mode === 'free');
+  }
+  function savePrefs() { store.set('kt:prefs', { mode: S.mode, L: S.L }); }
+  $('#mDaily').onclick = () => { if (S.busy || S.mode === 'daily') return; S.mode = 'daily'; savePrefs(); start(); };
+  $('#mFree').onclick = () => { if (S.busy || S.mode === 'free') return; S.mode = 'free'; savePrefs(); start(); };
+
+  /* keyboard */
+  function buildKb() {
+    kbEl.innerHTML = '';
+    const mk = (label, k, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'key' + (cls ? ' ' + cls : ''); b.textContent = label; b.dataset.k = k; if (k.length === 1) { keyEls[k] = b; if (isOp(k)) b.dataset.kind = 'op'; } b.addEventListener('click', () => press(k)); return b; };
+    const r1 = document.createElement('div'); r1.className = 'kbrow'; '1234567890'.split('').forEach((c) => r1.appendChild(mk(c, c)));
+    const r2 = document.createElement('div'); r2.className = 'kbrow'; '+-*/='.split('').forEach((c) => r2.appendChild(mk(sym(c), c))); const bk = mk('⌫', 'Backspace', 'wide'); bk.setAttribute('aria-label', 'წაშლა'); r2.appendChild(bk);
+    const r3 = document.createElement('div'); r3.className = 'kbrow'; r3.appendChild(mk('გაგზავნა', 'Enter', 'enter'));
+    kbEl.append(r1, r2, r3);
+  }
+  function paintKb() {
+    const rank = { absent: 1, present: 2, correct: 3 }, best = {};
+    S.guesses.forEach((g) => { const sc = score(g, S.target); [...g].forEach((c, i) => { if (!best[c] || rank[sc[i]] > rank[best[c]]) best[c] = sc[i]; }); });
+    Object.keys(keyEls).forEach((k) => { if (best[k]) keyEls[k].dataset.state = best[k]; else delete keyEls[k].dataset.state; });
+  }
+
+  /* board + track */
+  function buildBoard() {
+    boardEl.style.setProperty('--L', S.L); boardEl.innerHTML = ''; S.rows = [];
+    for (let r = 0; r < TRIES; r++) {
+      const row = document.createElement('div'); row.className = 'row'; const tiles = [];
+      for (let c = 0; c < S.L; c++) { const t = document.createElement('div'); t.className = 'tile'; row.appendChild(t); tiles.push(t); }
+      boardEl.appendChild(row); S.rows.push({ row, tiles });
+    }
+  }
+  function buildTrack() {
+    trackEl.innerHTML = '';
+    for (let i = 0; i <= TRIES; i++) { const t = document.createElement('i'); t.className = 'tick'; t.style.left = (4 + i * (92 / TRIES)) + '%'; trackEl.appendChild(t); }
+    const ship = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    ship.setAttribute('viewBox', '0 0 56 24'); ship.setAttribute('class', 'ship'); ship.id = 'ship';
+    ship.innerHTML = '<path class="flame" d="M10 12 L0 7 L4 12 L0 17 Z" fill="#ff7a2f"/><path d="M10 6 H34 Q50 8 54 12 Q50 16 34 18 H10 Z" fill="#eef2ff"/><circle cx="36" cy="12" r="3.2" fill="#2a5bd7"/><path d="M12 6 L6 0 H22 L26 6Z" fill="#ff4d3d"/><path d="M12 18 L6 24 H22 L26 18Z" fill="#ff4d3d"/>';
+    trackEl.appendChild(ship);
+  }
+  function paintTrack() {
+    const n = S.guesses.length, ticks = trackEl.querySelectorAll('.tick');
+    ticks.forEach((t, i) => { t.classList.toggle('on', i <= n && !(S.over && !S.won && i === n)); t.classList.toggle('fail', S.over && !S.won && i === n); });
+    $('#ship').style.left = (4 + Math.min(n, TRIES) * (92 / TRIES)) + '%';
+    $('#tryLbl').textContent = S.over ? (S.won ? 'მისია შესრულდა' : 'მისია ჩაიშალა') : 'ცდა ' + Math.min(n + 1, TRIES) + ' / ' + TRIES;
+  }
+  function paintCur() {
+    const r = S.rows[S.guesses.length]; if (!r) return;
+    r.tiles.forEach((t, i) => { const c = S.cur[i]; t.textContent = c ? sym(c) : ''; if (c) { t.dataset.filled = '1'; t.dataset.kind = isOp(c) ? 'op' : 'num'; } else { delete t.dataset.filled; delete t.dataset.kind; } });
+  }
+  function fillRow(i, g, withState) {
+    const r = S.rows[i]; const sc = score(g, S.target);
+    r.tiles.forEach((t, k) => { t.textContent = sym(g[k]); t.dataset.filled = '1'; if (withState) t.dataset.state = sc[k]; });
+    return sc;
+  }
+
+  /* ---------- game flow ---------- */
+  function start() {
+    S.guesses = []; S.cur = ''; S.over = false; S.won = false; S.busy = false;
+    if (S.mode === 'daily') S.target = gen(S.L, mulberry32(hash('komarovi:' + dayKey + ':' + S.L)));
+    else S.target = gen(S.L, Math.random);
+    buildLen(); buildBoard(); buildTrack();
+    $('#sub').textContent = 'გამოიცანი დაფარული ტოლობა ' + TRIES + ' ცდაში · ' + S.L + ' სიმბოლო';
+    $('#missionLbl').textContent = S.mode === 'daily' ? 'მისია №' + missionNo : 'თავისუფალი ფრენა';
+    if (S.mode === 'daily') {
+      const saved = store.get(dailyKey(), null);
+      if (saved && Array.isArray(saved.guesses)) {
+        saved.guesses.forEach((g, i) => { S.guesses.push(g); fillRow(i, g, true); });
+        const last = S.guesses[S.guesses.length - 1];
+        if (last === S.target) { S.over = true; S.won = true; } else if (S.guesses.length >= TRIES) { S.over = true; }
+      }
+    }
+    paintKb(); paintTrack(); paintCur();
+    if (S.over) setTimeout(() => openStats(true), 300);
+  }
+  function press(k) {
+    if (S.busy || S.over) return;
+    if (k === 'Enter') return submit();
+    if (k === 'Backspace') { S.cur = S.cur.slice(0, -1); return paintCur(); }
+    if (S.cur.length < S.L) {
+      S.cur += k; paintCur();
+      const t = S.rows[S.guesses.length].tiles[S.cur.length - 1]; t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
+    }
+  }
+  function shake() { const r = S.rows[S.guesses.length].row; r.classList.remove('shake'); void r.offsetWidth; r.classList.add('shake'); }
+  function submit() {
+    if (S.cur.length < S.L) { shake(); return toast('ძალიან მოკლეა: საჭიროა ' + S.L + ' სიმბოლო'); }
+    const err = validate(S.cur);
+    if (err) { shake(); return toast(err); }
+    const g = S.cur, idx = S.guesses.length, sc = score(g, S.target);
+    S.busy = true; S.guesses.push(g); S.cur = '';
+    const tiles = S.rows[idx].tiles, step = reduce ? 0 : 260;
+    tiles.forEach((t, i) => {
+      setTimeout(() => { t.classList.add('flip'); }, i * step);
+      setTimeout(() => { t.dataset.state = sc[i]; }, i * step + (reduce ? 0 : 270));
+    });
+    const total = tiles.length * step + (reduce ? 0 : 560);
+    if (S.mode === 'daily') store.set(dailyKey(), { guesses: S.guesses });
+    setTimeout(() => {
+      tiles.forEach((t) => t.classList.remove('flip'));
+      paintKb();
+      S.busy = false;
+      if (g === S.target) { S.over = true; S.won = true; finish(idx); }
+      else if (S.guesses.length >= TRIES) { S.over = true; finish(idx); }
+      else paintTrack();
+    }, total);
+    paintTrackSoon();
+  }
+  function paintTrackSoon() { const n = S.guesses.length; $('#ship').style.left = (4 + n * (92 / TRIES)) + '%'; }
+
+  function finish(idx) {
+    paintTrack();
+    if (S.mode === 'daily') recordStats(idx);
+    if (S.won) {
+      if (!reduce) { S.rows[idx].tiles.forEach((t, i) => { t.style.animationDelay = (i * 80) + 'ms'; t.classList.add('dance'); }); }
+      toast(['გენიალურია!', 'შესანიშნავია!', 'ძალიან კარგი!', 'კარგია!', 'კარგი ცდა!', 'ბოლო წამს!'][idx], 2200);
+      if (!reduce) { launchRocket(); confetti(); }
+    } else toast('პასუხი იყო ' + S.target.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−'), 3500);
+    setTimeout(() => openStats(true), S.won && !reduce ? 2300 : 1400);
+  }
+  function recordStats(idx) {
+    const st = Object.assign(statsDef(), store.get('kt:stats', {}));
+    const key = dayKey + ':' + S.L; if (st.last === key) return; // already counted
+    st.played++;
+    if (S.won) { st.wins++; st.streak++; st.best = Math.max(st.best, st.streak); st.dist[idx]++; } else st.streak = 0;
+    st.last = key; store.set('kt:stats', st);
+  }
+
+  /* ---------- modals ---------- */
+  let cdTimer = 0;
+  function openModal(id) { $(id).hidden = false; }
+  function closeModals() { document.querySelectorAll('.modal').forEach((m) => m.hidden = true); clearInterval(cdTimer); }
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeModals));
+  document.querySelectorAll('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m) closeModals(); }));
+  $('#btnHelp').onclick = () => openModal('#mHelp');
+  $('#btnStats').onclick = () => openStats(false);
+
+  function fmtEq(s) { return [...s].map(sym); }
+  function openStats(result) {
+    const st = Object.assign(statsDef(), store.get('kt:stats', {}));
+    $('#sT').textContent = result && S.over ? (S.won ? 'მისია შესრულდა!' : 'მისია ჩაიშალა') : 'სტატისტიკა';
+    const msg = $('#sMsg'), ans = $('#ansRow');
+    if (result && S.over) {
+      msg.hidden = false; msg.textContent = S.won ? S.guesses.length + ' ცდაში გამოიცანი ტოლობა.' : 'პასუხი იყო:';
+      ans.hidden = false; ans.innerHTML = '';
+      fmtEq(S.target).forEach((c) => { const t = document.createElement('span'); t.className = 'tile'; t.dataset.state = S.won ? 'correct' : 'present'; t.textContent = c; ans.appendChild(t); });
+    } else { msg.hidden = true; ans.hidden = true; }
+    const pct = st.played ? Math.round(st.wins / st.played * 100) : 0;
+    $('#sNums').innerHTML = [[st.played, 'ნათამაშები'], [pct, 'გამარჯვება %'], [st.streak, 'მიმდინარე სერია'], [st.best, 'საუკეთესო სერია']].map(([n, l]) => '<div><b>' + n + '</b><span>' + l + '</span></div>').join('');
+    const mx = Math.max(1, ...st.dist), me = result && S.won ? S.guesses.length - 1 : -1;
+    $('#sDist').innerHTML = st.dist.map((n, i) => '<div><span>' + (i + 1) + '</span><span class="bar2' + (i === me ? ' me' : '') + '" style="width:' + Math.max(8, n / mx * 100) + '%">' + n + '</span></div>').join('');
+    const done = result && S.over;
+    $('#btnShare').hidden = !done;
+    $('#btnNew').hidden = !(done && S.mode === 'free');
+    const nb = $('#nextBox'); nb.hidden = !(done && S.mode === 'daily');
+    clearInterval(cdTimer);
+    if (!nb.hidden) { const tick = () => { const n = new Date(), m = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); const s = Math.max(0, Math.floor((m - n) / 1000)); $('#cd').textContent = [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map((x) => String(x).padStart(2, '0')).join(':'); }; tick(); cdTimer = setInterval(tick, 1000); }
+    openModal('#mStats');
+  }
+  $('#btnNew').onclick = () => { closeModals(); start(); };
+  $('#btnShare').onclick = () => {
+    const em = { correct: '🟩', present: '🟨', absent: '⬛' };
+    const head = 'კომაროვის ტოლობა ' + (S.mode === 'daily' ? 'მისია №' + missionNo : 'თავისუფალი') + ' · ' + (S.won ? S.guesses.length : 'X') + '/' + TRIES + ' · ' + S.L + ' სიმბოლო';
+    const grid = S.guesses.map((g) => score(g, S.target).map((s) => em[s]).join('')).join('\n');
+    const text = head + '\n\n' + grid;
+    const done = () => toast('დაკოპირდა!');
+    const fallback = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('ვერ დაკოპირდა'); } ta.remove(); };
+    try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+  };
+
+  /* ---------- input ---------- */
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') return closeModals();
+    if (document.querySelector('.modal:not([hidden])')) return;
+    let k = e.key;
+    if (k === 'x' || k === 'X') k = '*';
+    if (k === ':' ) k = '/';
+    if (/^[0-9+\-*\/=]$/.test(k) || k === 'Enter' || k === 'Backspace') { if (k === 'Enter' && document.activeElement && document.activeElement.tagName === 'BUTTON') { e.preventDefault(); } press(k); }
+  });
+
+  /* ---------- effects ---------- */
+  function launchRocket() { const l = $('#launch'); l.classList.remove('go'); void l.offsetWidth; l.classList.add('go'); setTimeout(() => l.classList.remove('go'), 2000); }
+  function confetti() {
+    const c = $('#confetti'), ctx = c.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1);
+    c.width = innerWidth * dpr; c.height = innerHeight * dpr; ctx.scale(dpr, dpr);
+    const cols = ['#2ee6a6', '#ffb02e', '#ff4d3d', '#6ea8ff', '#c9a8ff', '#ffd76a'], chars = '0123456789+−×÷=π√∑'.split('');
+    const ps = Array.from({ length: 110 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 120, y: innerHeight * .78, vx: (Math.random() - .5) * 15, vy: -Math.random() * 17 - 6, r: Math.random() * 6, vr: (Math.random() - .5) * .3, ch: chars[Math.floor(Math.random() * chars.length)], col: cols[Math.floor(Math.random() * cols.length)], s: 16 + Math.random() * 18 }));
+    const t0 = performance.now();
+    (function frame(now) {
+      const t = now - t0; ctx.clearRect(0, 0, innerWidth, innerHeight);
+      ps.forEach((p) => { p.vy += .32; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vx *= .995; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.max(0, 1 - t / 4200); ctx.fillStyle = p.col; ctx.font = '800 ' + p.s + 'px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText(p.ch, 0, 0); ctx.restore(); });
+      if (t < 4200) requestAnimationFrame(frame); else ctx.clearRect(0, 0, innerWidth, innerHeight);
+    })(t0);
+  }
+  (function sky() {
+    const c = $('#sky'), ctx = c.getContext('2d'); let W, H, dpr, stars = [], glyphs = [];
+    function size() {
+      dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      stars = Array.from({ length: Math.round(W * H / 5500) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.4 + .2, p: Math.random() * 6.28, sp: .5 + Math.random() * 1.5 }));
+      const ch = '+−×÷=0123456789π√'.split('');
+      glyphs = Array.from({ length: Math.max(10, Math.round(W / 60)) }, () => ({ x: Math.random() * W, y: Math.random() * H, v: .12 + Math.random() * .3, ch: ch[Math.floor(Math.random() * ch.length)], s: 18 + Math.random() * 34, a: .04 + Math.random() * .08, r: Math.random() * 6.28, vr: (Math.random() - .5) * .004 }));
+    }
+    function draw(t) {
+      ctx.clearRect(0, 0, W, H);
+      stars.forEach((s) => { const a = .35 + .65 * Math.abs(Math.sin(s.p + t / 1000 * s.sp * (reduce ? 0 : 1))); ctx.globalAlpha = a; ctx.fillStyle = '#dfe6ff'; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill(); });
+      glyphs.forEach((g) => { if (!reduce) { g.y -= g.v; g.r += g.vr; if (g.y < -50) { g.y = H + 50; g.x = Math.random() * W; } } ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.r); ctx.globalAlpha = g.a; ctx.fillStyle = '#8fa2ff'; ctx.font = '800 ' + g.s + 'px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText(g.ch, 0, 0); ctx.restore(); });
+      ctx.globalAlpha = 1;
+      if (!reduce) requestAnimationFrame(draw);
+    }
+    size(); addEventListener('resize', () => { size(); if (reduce) draw(0); }); draw(0); if (!reduce) requestAnimationFrame(draw);
+  })();
+
+  /* ---------- go ---------- */
+  buildKb(); start();
+})();
+</script>
+
+</body></html>
